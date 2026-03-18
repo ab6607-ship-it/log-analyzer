@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>로그 분석기</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f8f9fa;color:#111;min-height:100vh;}
+.wrap{max-width:1080px;margin:0 auto;padding:1.2rem 1rem;}
+h1{font-size:17px;font-weight:600;margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.btn{padding:5px 13px;border:1px solid #ddd;border-radius:8px;cursor:pointer;font-size:12px;font-weight:500;background:#fff;color:#555;}
+.btn:hover{background:#f0f0f0;}
+.btn.active{background:#dbeafe;color:#1d4ed8;border-color:#93c5fd;}
+.btn.green{background:#dcfce7;color:#166534;border-color:#86efac;}
+.btn.purple{background:#f3e8ff;color:#6b21a8;border-color:#c084fc;}
+.btn.orange{background:#fff7ed;color:#9a3412;border-color:#fb923c;}
+.drop-zone{border:2px dashed #ccc;border-radius:12px;padding:2.5rem;text-align:center;
+  background:#fafafa;margin-bottom:12px;transition:border-color .2s,background .2s;}
+.drop-zone.drag{border-color:#60a5fa;background:#eff6ff;}
+.drop-zone .icon{font-size:32px;margin-bottom:8px;}
+.drop-zone .main{font-size:14px;font-weight:500;}
+.drop-zone .sub{font-size:12px;color:#888;margin-top:4px;}
+.open-btn{display:inline-block;margin-top:12px;padding:8px 20px;background:#1d4ed8;color:#fff;
+  border:none;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;}
+.open-btn:hover{background:#1e40af;}
+.progress-wrap{display:none;margin-bottom:12px;}
+.progress-bar-bg{background:#e5e7eb;border-radius:8px;height:8px;overflow:hidden;}
+.progress-bar-fg{height:100%;background:#3b82f6;border-radius:8px;width:0%;transition:width .15s;}
+.progress-label{font-size:11px;color:#888;margin-top:4px;}
+.file-list{display:flex;flex-direction:column;gap:5px;margin-bottom:10px;}
+.file-chip{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:6px 12px;font-size:12px;}
+.file-chip .dot{width:9px;height:9px;border-radius:50%;flex-shrink:0;}
+.file-chip .fname{font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.file-chip .fmeta{color:#888;white-space:nowrap;font-size:11px;}
+.file-chip .ferr{color:#991b1b;font-size:11px;}
+.remove-btn{cursor:pointer;color:#ccc;font-size:18px;margin-left:4px;line-height:1;border:none;background:none;padding:0;}
+.remove-btn:hover{color:#ef4444;}
+.stats-grid{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.stat-card{background:#f3f4f6;border-radius:8px;padding:9px 13px;flex:1;min-width:75px;}
+.stat-card .label{font-size:11px;color:#888;margin-bottom:3px;}
+.stat-card .value{font-size:20px;font-weight:700;}
+.stat-card .sub{font-size:10px;color:#aaa;margin-top:2px;}
+.chart-wrap{background:#f3f4f6;border-radius:10px;padding:10px 14px;margin-bottom:10px;}
+.chart-title{font-size:12px;font-weight:500;color:#888;margin-bottom:8px;}
+.bars{display:flex;align-items:flex-end;gap:2px;height:56px;}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;}
+.bar{width:100%;background:#60a5fa;border-radius:2px;min-height:2px;cursor:pointer;}
+.bar:hover{background:#2563eb;}
+.bar-label{font-size:9px;color:#aaa;margin-top:2px;}
+.detail-grid{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.detail-box{flex:1;min-width:150px;background:#f3f4f6;border-radius:8px;padding:9px 12px;max-height:200px;overflow-y:auto;}
+.detail-box .title{font-size:11px;font-weight:600;color:#888;margin-bottom:7px;position:sticky;top:0;background:#f3f4f6;}
+.detail-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;font-size:11px;gap:4px;}
+.tf-panel{background:#eff6ff;border:1px solid #93c5fd;border-radius:10px;padding:10px 14px;margin-bottom:10px;}
+.tf-title{font-size:12px;font-weight:600;color:#1d4ed8;margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.tf-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;}
+.tf-group{display:flex;flex-direction:column;gap:3px;}
+.tf-group label{font-size:10px;color:#555;}
+.tf-group input{font-size:12px;border:1px solid #93c5fd;border-radius:6px;padding:3px 7px;background:#fff;color:#111;}
+.tf-quick{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px;}
+.qbtn{font-size:11px;padding:2px 9px;border:1px solid #93c5fd;border-radius:6px;cursor:pointer;background:#fff;color:#1d4ed8;}
+.qbtn:hover,.qbtn.on{background:#dbeafe;}
+.tf-clear{font-size:11px;padding:3px 9px;border:1px solid #ddd;border-radius:6px;cursor:pointer;background:#fff;color:#888;}
+.tf-range{font-size:11px;color:#1d4ed8;font-weight:500;margin-left:auto;}
+.active-badge{display:none;background:#fef3c7;color:#92400e;border:1px solid #fcd34d;border-radius:10px;padding:1px 7px;font-size:10px;font-weight:600;}
+.sess-panel{background:#f5f3ff;border:1px solid #c084fc;border-radius:10px;padding:10px 14px;margin-bottom:10px;}
+.sess-title{font-size:12px;font-weight:600;color:#6b21a8;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.sess-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;}
+.sess-controls select{font-size:12px;border:1px solid #c084fc;border-radius:6px;padding:3px 7px;background:#fff;}
+.sess-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+.ss-card{flex:1;min-width:90px;background:#fff;border-radius:8px;padding:8px 11px;border:1px solid #e9d5ff;}
+.ss-card .lbl{font-size:10px;color:#888;margin-bottom:2px;}
+.ss-card .val{font-size:18px;font-weight:700;color:#6b21a8;}
+.ss-card .sub{font-size:9px;color:#aaa;}
+.stl-wrap{background:#fff;border-radius:8px;padding:9px 11px;border:1px solid #e9d5ff;margin-bottom:8px;}
+.stl-title{font-size:11px;color:#888;margin-bottom:6px;font-weight:500;}
+.stl-bars{display:flex;align-items:flex-end;gap:2px;height:44px;}
+.stl-bar{flex:1;background:#c084fc;border-radius:2px;min-height:2px;}
+.stl-bar:hover{background:#7c3aed;}
+.stl-labels{display:flex;justify-content:space-between;font-size:9px;color:#aaa;margin-top:3px;}
+.sip-row{display:flex;align-items:center;gap:8px;font-size:11px;padding:4px 0;border-bottom:1px solid #f3f4f6;}
+.sip-row:last-child{border-bottom:none;}
+.sip-ip{font-family:monospace;min-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sip-bar-bg{flex:1;background:#f3f4f6;border-radius:4px;height:7px;overflow:hidden;}
+.sip-bar-fg{height:100%;background:#a855f7;border-radius:4px;}
+.anom-panel{background:#fff7ed;border:1px solid #fb923c;border-radius:10px;padding:10px 14px;margin-bottom:10px;}
+.anom-title{font-size:12px;font-weight:600;color:#9a3412;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.anom-controls{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:8px;font-size:12px;color:#555;}
+.anom-controls label{display:flex;align-items:center;gap:4px;}
+.anom-controls input[type=number]{width:60px;font-size:12px;border:1px solid #fb923c;border-radius:6px;padding:2px 5px;background:#fff;}
+.anom-stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.as-card{flex:1;min-width:90px;background:#fff;border-radius:8px;padding:8px 11px;border:1px solid #fed7aa;}
+.as-card .lbl{font-size:10px;color:#888;margin-bottom:2px;}
+.as-card .val{font-size:18px;font-weight:700;}
+.as-card .val.back{color:#dc2626;}.as-card .val.fwd{color:#d97706;}
+.as-card .sub{font-size:9px;color:#aaa;}
+.anom-list{background:#fff;border-radius:8px;border:1px solid #fed7aa;max-height:260px;overflow-y:auto;}
+.anom-hdr{display:flex;gap:8px;align-items:center;padding:6px 10px;background:#fff7ed;font-size:11px;font-weight:600;color:#9a3412;border-bottom:1px solid #fed7aa;position:sticky;top:0;}
+.anom-row{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid #fff7ed;font-size:11px;cursor:pointer;}
+.anom-row:hover{background:#fff7ed;}
+.anom-badge{border-radius:4px;padding:1px 7px;font-size:10px;font-weight:600;flex-shrink:0;}
+.anom-badge.back{background:#fee2e2;color:#991b1b;}
+.anom-badge.fwd{background:#fef3c7;color:#92400e;}
+.anom-diff{font-family:monospace;min-width:80px;}
+.anom-diff.back{color:#dc2626;font-weight:600;}
+.anom-diff.fwd{color:#d97706;font-weight:600;}
+.anom-time{font-family:monospace;color:#555;font-size:10px;min-width:120px;}
+.anom-prev{font-family:monospace;color:#aaa;font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.filter-row{display:flex;gap:7px;margin-bottom:8px;flex-wrap:wrap;align-items:center;}
+.filter-row input{flex:1;min-width:140px;padding:5px 11px;border:1px solid #ddd;border-radius:8px;font-size:12px;}
+.filter-row select{font-size:12px;border:1px solid #ddd;border-radius:8px;padding:5px 9px;background:#fff;}
+.count{font-size:11px;color:#888;}
+.log-table{border:1px solid #eee;border-radius:8px;overflow:hidden;margin-bottom:10px;}
+.log-scroll{height:340px;overflow-y:auto;position:relative;}
+.log-vp{position:relative;}
+.log-row{display:flex;gap:7px;align-items:center;padding:5px 9px;border-bottom:1px solid #f0f0f0;
+  font-size:11px;cursor:pointer;position:absolute;width:100%;left:0;box-sizing:border-box;}
+.log-row:hover{background:#f8faff!important;}
+.log-row.sel{background:#dbeafe!important;}
+.log-row.e5{background:rgba(252,235,235,.6);}
+.log-row.e4{background:rgba(250,238,218,.6);}
+.log-row.lv-err{background:rgba(252,235,235,.6);}
+.log-row.lv-warn{background:rgba(250,238,218,.6);}
+.log-row.a-back{background:rgba(254,226,226,.7)!important;border-left:3px solid #dc2626;}
+.log-row.a-fwd{background:rgba(254,243,199,.7)!important;border-left:3px solid #d97706;}
+.det-panel{background:#f3f4f6;border-radius:10px;padding:12px 15px;border:1px solid #93c5fd;margin-bottom:10px;}
+.det-panel .ptitle{font-size:12px;font-weight:600;color:#1d4ed8;margin-bottom:8px;}
+.det-raw{font-family:monospace;font-size:10px;color:#888;background:#fff;border-radius:6px;padding:6px 8px;margin-bottom:10px;word-break:break-all;line-height:1.6;max-height:80px;overflow-y:auto;}
+.det-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:5px;}
+.det-field{display:flex;gap:10px;font-size:12px;}
+.det-field .k{min-width:100px;color:#888;flex-shrink:0;font-size:11px;}
+.det-field .v{color:#111;word-break:break-all;}
+.det-field .v.danger{color:#A32D2D;font-weight:500;}
+.det-field .v.warn{color:#854F0B;font-weight:500;}
+.det-field .v.info{color:#1d4ed8;}
+.det-field .v.good{color:#166534;}
+.mono{font-family:monospace;}.muted{color:#888;}
+.badge{border-radius:4px;padding:1px 6px;font-size:11px;font-weight:500;}
+.bm{background:#f0f0f0;color:#555;font-size:10px;border-radius:4px;padding:1px 5px;flex-shrink:0;}
+.fb{border-radius:4px;padding:1px 5px;font-size:9px;font-weight:600;flex-shrink:0;}
+.empty{text-align:center;padding:2rem;color:#aaa;font-size:13px;}
+.merge-banner{background:#eff6ff;border:1px solid #93c5fd;border-radius:8px;padding:7px 13px;font-size:12px;color:#1d4ed8;margin-bottom:8px;}
+.warn-banner{background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:7px 13px;font-size:12px;color:#92400e;margin-bottom:8px;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>📊 로그 분석기
+    <span id="typeWrap" style="display:none;align-items:center;gap:8px;font-size:12px;color:#888;margin-left:auto;">
+      로그 타입:
+      <select id="logTypeSelect" style="font-size:12px;border:1px solid #ddd;border-radius:6px;padding:3px 7px;background:#fff;">
+        <option value="apache_access">Apache Access</option>
+        <option value="apache_error">Apache Error</option>
+        <option value="ssl_request">SSL Request</option>
+        <option value="tomcat">Tomcat</option>
+      </select>
+      <button class="btn green" id="btnCsv">CSV 내보내기</button>
+    </span>
+  </h1>
+
+  <!-- 드롭존 -->
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">📂</div>
+    <div class="main">로그 파일을 여기에 드래그하세요</div>
+    <div class="sub">Apache Access · Error · SSL Request · Tomcat</div>
+    <br>
+    <button class="open-btn" id="btnOpen">📁 파일 선택해서 열기</button>
+  </div>
+
+  <div class="progress-wrap" id="progressWrap">
+    <div class="progress-bar-bg"><div class="progress-bar-fg" id="progressBar"></div></div>
+    <div class="progress-label" id="progressLabel">로딩 중...</div>
+  </div>
+
+  <div class="file-list" id="fileList"></div>
+
+  <div id="mainContent" style="display:none;">
+    <div id="mergeBanner"></div>
+
+    <!-- 시간 필터 -->
+    <div class="tf-panel">
+      <div class="tf-title">
+        🕐 시간 범위 필터
+        <span class="active-badge" id="activeBadge">필터 적용중</span>
+        <span class="tf-range" id="tfRange"></span>
+      </div>
+      <div class="tf-row">
+        <div class="tf-group"><label>시작 날짜</label><input type="date" id="tfDateFrom"></div>
+        <div class="tf-group"><label>시작 시간</label><input type="time" id="tfTimeFrom" value="00:00"></div>
+        <span style="color:#aaa;font-size:16px;padding-bottom:2px">→</span>
+        <div class="tf-group"><label>종료 날짜</label><input type="date" id="tfDateTo"></div>
+        <div class="tf-group"><label>종료 시간</label><input type="time" id="tfTimeTo" value="23:59"></div>
+        <button class="tf-clear" id="btnTfClear">초기화</button>
+      </div>
+      <div class="tf-quick">
+        <span style="font-size:11px;color:#888;line-height:22px">빠른 선택:</span>
+        <button class="qbtn" data-h="1">최근 1시간</button>
+        <button class="qbtn" data-h="3">최근 3시간</button>
+        <button class="qbtn" data-h="6">최근 6시간</button>
+        <button class="qbtn" data-h="12">최근 12시간</button>
+        <button class="qbtn" data-h="24">최근 24시간</button>
+        <button class="qbtn" data-h="today">오늘</button>
+      </div>
+    </div>
+
+    <!-- 세션 패널 -->
+    <div class="sess-panel" id="sessPanel" style="display:none;">
+      <div class="sess-title">👥 동시 접속 사용자 분석
+        <button class="btn" id="btnSessClose" style="font-size:10px;padding:2px 7px;margin-left:auto;">닫기</button>
+      </div>
+      <div class="sess-controls">
+        <label>식별 <select id="sessMode"><option value="ip">IP만</option><option value="ip_cipher">IP+Cipher</option><option value="ip_anon">IP 익명화</option></select></label>
+        <label>타임아웃 <select id="sessTmo"><option value="5">5분</option><option value="10" selected>10분</option><option value="15">15분</option><option value="30">30분</option><option value="60">60분</option></select></label>
+        <label>집계 <select id="sessBkt"><option value="1">1분</option><option value="5" selected>5분</option><option value="10">10분</option><option value="30">30분</option><option value="60">1시간</option></select></label>
+        <label><input type="checkbox" id="exBot" checked> 봇 제외</label>
+      </div>
+      <div class="sess-stats" id="sessStats"></div>
+      <div class="stl-wrap">
+        <div class="stl-title" id="stlTitle">시간대별 동시 접속 사용자 수</div>
+        <div class="stl-bars" id="stlBars"></div>
+        <div class="stl-labels" id="stlLabels"></div>
+      </div>
+      <div style="background:#fff;border-radius:8px;padding:9px 11px;border:1px solid #e9d5ff;">
+        <div style="font-size:11px;color:#888;margin-bottom:6px;font-weight:500;">IP별 세션 현황 (상위 20)</div>
+        <div id="sipList"></div>
+      </div>
+    </div>
+
+    <!-- 이상 탐지 패널 -->
+    <div class="anom-panel" id="anomPanel" style="display:none;">
+      <div class="anom-title">⚡ 시간 이상 탐지
+        <span id="anomBadge" style="display:none;background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;border-radius:8px;padding:1px 7px;font-size:10px;font-weight:600;margin-left:4px;"></span>
+        <button class="btn" id="btnAnomClose" style="font-size:10px;padding:2px 7px;margin-left:auto;">닫기</button>
+      </div>
+      <div class="anom-controls">
+        <label>역방향 <input type="number" id="anomBack" value="1" min="0" step="1"> 초 이상 과거</label>
+        <label>순방향 <input type="number" id="anomFwd" value="30" min="1" step="1"> 분 이상 미래</label>
+        <label><input type="checkbox" id="anomShBack" checked> 역전</label>
+        <label><input type="checkbox" id="anomShFwd" checked> 급등</label>
+      </div>
+      <div class="anom-stats" id="anomStats"></div>
+      <div class="anom-list" id="anomList"></div>
+    </div>
+
+    <div class="stats-grid" id="statsGrid"></div>
+    <div class="chart-wrap" id="chartWrap" style="display:none;">
+      <div class="chart-title">시간대별 트래픽 <span id="chartNote" style="font-size:10px;color:#f59e0b;"></span></div>
+      <div class="bars" id="chartBars"></div>
+    </div>
+    <div class="detail-grid" id="detailGrid"></div>
+
+    <div class="filter-row">
+      <input type="text" id="filterKw" placeholder="키워드 필터 (IP, URL, 상태코드 등)...">
+      <select id="filterFile"></select>
+      <select id="filterLv"></select>
+      <button class="btn active" id="tabList">목록</button>
+      <button class="btn" id="tabErr">오류만</button>
+      <button class="btn purple" id="btnSess">👥 사용자 분석</button>
+      <button class="btn orange" id="btnAnom">⚡ 시간 이상</button>
+      <span class="count" id="countLabel"></span>
+    </div>
+
+    <div class="log-table">
+      <div class="log-scroll" id="logScroll">
+        <div class="log-vp" id="logVp"></div>
+      </div>
+    </div>
+
+    <div class="det-panel" id="detPanel" style="display:none;">
+      <div class="ptitle">로그 상세 분석</div>
+      <div class="det-raw" id="detRaw"></div>
+      <div class="det-fields" id="detFields"></div>
+    </div>
+  </div>
+
+  <div class="empty" id="emptyMsg">위 버튼을 클릭하거나 파일을 드래그해서 로그를 열어보세요</div>
+</div>
+
+<script>
+// ═══════════════════════════════
+// VirtualScroll
+// ═══════════════════════════════
+class VS {
+  constructor(se, vp, rh, renderFn) {
+    this.se=se; this.vp=vp; this.rh=rh; this.fn=renderFn;
+    this.items=[]; this.map=new Map(); this.os=6;
+    this._r=this._render.bind(this);
+    se.addEventListener('scroll', this._r, {passive:true});
+  }
+  set(items) {
+    this.items=items; this.map.forEach(el=>el.remove()); this.map.clear();
+    this.vp.innerHTML=''; this.vp.style.height=(items.length*this.rh)+'px'; this._render();
+  }
+  toIdx(i) { this.se.scrollTop=Math.max(0,i*this.rh-this.se.clientHeight/2); }
+  refresh() { this.map.forEach(el=>el.remove()); this.map.clear(); this.vp.style.height=(this.items.length*this.rh)+'px'; this._render(); }
+  _render() {
+    const st=this.se.scrollTop, ch=this.se.clientHeight;
+    const s=Math.max(0,Math.floor(st/this.rh)-this.os);
+    const e=Math.min(this.items.length-1,Math.ceil((st+ch)/this.rh)+this.os);
+    this.map.forEach((el,i)=>{ if(i<s||i>e){el.remove();this.map.delete(i);} });
+    for(let i=s;i<=e;i++){
+      if(this.map.has(i)) continue;
+      const el=this.fn(this.items[i],i);
+      el.style.top=(i*this.rh)+'px'; el.style.height=this.rh+'px';
+      this.vp.appendChild(el); this.map.set(i,el);
+    }
+  }
+}
+
+// ═══════════════════════════════
+// 상수
+// ═══════════════════════════════
+const SD={200:"정상",201:"생성 성공",204:"내용 없음",301:"영구 리다이렉트",302:"임시 리다이렉트",304:"캐시 사용",400:"잘못된 요청",401:"인증 필요",403:"접근 금지",404:"없음",405:"허용 안 됨",408:"요청 시간 초과",413:"데이터 너무 큼",429:"요청 횟수 초과",500:"서버 오류",502:"게이트웨이 오류",503:"서비스 불가",504:"게이트웨이 시간 초과"};
+const TLSVS={"TLSv1.3":"최신·안전","TLSv1.2":"안전(권장)","TLSv1.1":"구버전","TLSv1":"매우 구버전","SSLv3":"취약"};
+const TLSVC={"TLSv1.3":"good","TLSv1.2":"info","TLSv1.1":"warn","TLSv1":"danger","SSLv3":"danger"};
+const AEC={"AH01906":"서버 인증서가 CA 인증서로 설정됨","AH01909":"인증서 CN 불일치","AH02032":"SSL 핸드셰이크 실패","AH01797":"클라이언트 인증서 검증 실패","AH00124":"Apache 재시작"};
+const AMO={"ssl":"SSL/TLS","core":"Apache 핵심","mpm_prefork":"Prefork","mpm_worker":"Worker","rewrite":"URL 재작성","proxy":"프록시","auth":"인증"};
+const UPAT=[[/\.(jpg|jpeg|png|gif|svg|ico|webp)$/i,"이미지"],[/\.(css|js|woff|ttf|eot)$/i,"정적 파일"],[/\/api\//i,"API"],[/\/admin/i,"관리자"],[/\/login|\/auth/i,"인증"],[/\/upload/i,"업로드"],[/\/health|\/ping|\/status/i,"헬스체크"],[/\.(php|asp|aspx|jsp)$/i,"서버 스크립트"]];
+const FCOLORS=["#3b82f6","#10b981","#f59e0b","#ef4444","#8b5cf6","#06b6d4","#f97316","#84cc16"];
+const BOTPAT=/bot|crawl|spider|slurp|wget|curl|python|java|go-http/i;
+const MONTHS={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+
+// ═══════════════════════════════
+// 유틸
+// ═══════════════════════════════
+const $=id=>document.getElementById(id);
+const p2=n=>String(n).padStart(2,'0');
+const fmtD=d=>d?`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`:'';
+const fmtT=d=>d?`${p2(d.getHours())}:${p2(d.getMinutes())}`:'';
+const fmtTs=ts=>{if(!ts)return'-';const d=new Date(ts);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())} ${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;};
+const fmtB=b=>!b?'0B':b<1024?b+'B':b<1048576?(b/1024).toFixed(1)+'KB':(b/1048576).toFixed(1)+'MB';
+const tlbl=t=>({apache_access:"Apache Access",apache_error:"Apache Error",ssl_request:"SSL Request",tomcat:"Tomcat"}[t]||t);
+const ulbl=u=>{for(const[re,l]of UPAT)if(re.test(u))return l;return"일반 요청";};
+const hash=s=>{let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h)^s.charCodeAt(i);return(h>>>0).toString(16).padStart(8,'0');};
+const shortN=n=>n.length>22?n.slice(0,19)+'…':n;
+
+function sBadge(code){const c=code>=500?"#A32D2D":code>=400?"#854F0B":code>=300?"#185FA5":"#3B6D11";const bg=code>=500?"#FCEBEB":code>=400?"#FAEEDA":code>=300?"#E6F1FB":"#EAF3DE";return `<span class="badge" style="background:${bg};color:${c}">${code}</span>`;}
+function lBadge(lv){const m={ERROR:["#FCEBEB","#A32D2D"],WARN:["#FAEEDA","#854F0B"],warn:["#FAEEDA","#854F0B"],error:["#FCEBEB","#A32D2D"],INFO:["#EAF3DE","#3B6D11"],notice:["#EAF3DE","#3B6D11"],DEBUG:["#E6F1FB","#185FA5"],crit:["#FCEBEB","#701A1A"]};const[bg,c]=m[lv]||["#eee","#555"];return `<span class="badge" style="background:${bg};color:${c}">${lv}</span>`;}
+function tBadge(ver){if(!ver||ver==='-')return`<span class="badge" style="background:#f0f0f0;color:#888;font-family:monospace">-</span>`;const c=ver==="TLSv1.3"?"#166534":ver==="TLSv1.2"?"#1d4ed8":"#854F0B";const bg=ver==="TLSv1.3"?"#dcfce7":ver==="TLSv1.2"?"#dbeafe":"#fef3c7";return `<span class="badge" style="background:${bg};color:${c};font-family:monospace">${ver}</span>`;}
+function fBadge(nm,idx){const c=FCOLORS[idx%FCOLORS.length];return `<span class="fb" style="background:${c}22;color:${c};border:1px solid ${c}55">${nm}</span>`;}
+const sc=(l,v,c,s='')=>`<div class="stat-card"><div class="label">${l}</div><div class="value" style="color:${c}">${v}</div>${s?`<div class="sub">${s}</div>`:''}</div>`;
+const df=rows=>rows.map(([k,v,c])=>`<div class="det-field"><span class="k">${k}</span><span class="v ${c||''}">${v}</span></div>`).join('');
+const acrd=(l,v,cls,s)=>`<div class="as-card"><div class="lbl">${l}</div><div class="val ${cls}">${v}</div>${s?`<div class="sub">${s}</div>`:''}</div>`;
+
+// ═══════════════════════════════
+// 파서
+// ═══════════════════════════════
+function parseAT(s){const m=s.match(/(\d+)\/(\w+)\/(\d+):(\d+):(\d+):(\d+)/);return m?new Date(+m[3],MONTHS[m[2]]||0,+m[1],+m[4],+m[5],+m[6]).getTime():null;}
+function parseET(s){const m=s.match(/\w+\s+(\w+)\s+(\d+)\s+(\d+):(\d+):(\d+)[\.\d]*\s+(\d+)/);return m?new Date(+m[6],MONTHS[m[1]]||0,+m[2],+m[3],+m[4],+m[5]).getTime():null;}
+function parseTT(s){const m=s.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);return m?new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5],+m[6]).getTime():null;}
+
+function parseLine(line,type,fname,fidx){
+  if(!line.trim())return null;
+  try{
+    if(type==='apache_access'){
+      const m=line.match(/^(\S+)\s+\S+\s+\S+\s+\[([^\]]+)\]\s+"(\S+)\s+(\S+)\s+\S+"\s+(\d+)\s+(\d+)/);
+      if(!m)return null;
+      return{raw:line,type,ip:m[1],time:m[2],ts:parseAT(m[2]),method:m[3],url:m[4],status:+m[5],bytes:+m[6],_fname:fname,_fidx:fidx};
+    }
+    if(type==='apache_error'){
+      const m=line.match(/^\[([^\]]+)\]\s+\[([^\]]+):([^\]]+)\]\s+\[pid\s+(\d+)(?::tid\s+\d+)?\]\s+(.*)/);
+      if(!m)return null;
+      return{raw:line,type,time:m[1],ts:parseET(m[1]),module:m[2],level:m[3].trim(),pid:m[4],message:m[5],errCode:m[5].match(/AH\d+/)?.[0]||null,_fname:fname,_fidx:fidx};
+    }
+    if(type==='ssl_request'){
+      let m=line.match(/^\[([^\]]+)\]\s+(\S+)\s+(TLSv[\d.]+|SSLv\d)\s+(\S+)\s+"([^"]+)"\s+(\d+)\s+(-|\d+)/);
+      if(m){const r=m[5].split(' ');return{raw:line,type,time:m[1],ts:parseAT(m[1]),ip:m[2],tlsVersion:m[3],cipher:m[4],method:r[0]||'-',url:r[1]||'-',status:+m[6],bytes:m[7]==='-'?0:+m[7],_fname:fname,_fidx:fidx};}
+      m=line.match(/^\[([^\]]+)\]\s+(\S+)\s+-\s+(\S+)\s+"([^"-][^"]*)"\s+(-|\d+)/);
+      if(m){const r=m[4].split(' ');let url=r[1]||'-';try{if(url.startsWith('http')){const u=new URL(url);url=u.pathname+(u.search||'');}}catch(e){}return{raw:line,type,time:m[1],ts:parseAT(m[1]),ip:m[2],tlsVersion:'-',cipher:m[3],method:r[0]||'-',url,status:200,bytes:m[5]==='-'?0:+m[5],_fname:fname,_fidx:fidx};}
+      return null;
+    }
+    if(type==='tomcat'){
+      const m=line.match(/^(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}[,.]?\d*)\s+(INFO|WARN|ERROR|DEBUG)\s+\[([^\]]+)\]\s+(\S+)\s+-\s+(.+)/);
+      if(!m)return null;
+      const mp=m[5].match(/^(GET|POST|PUT|DELETE|PATCH)\s+(\S+)\s+(\d+)\s+(\d+)ms$/);
+      return{raw:line,type,time:m[1],ts:parseTT(m[1]),level:m[2],thread:m[3],logger:m[4],message:m[5],method:mp?mp[1]:null,url:mp?mp[2]:null,status:mp?+mp[3]:null,ms:mp?+mp[4]:null,_fname:fname,_fidx:fidx};
+    }
+  }catch(e){}
+  return null;
+}
+
+function detectType(s){
+  if(/^\[.*\]\s+\[.*:.*\]\s+\[pid/m.test(s))return'apache_error';
+  if(/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/.test(s))return'tomcat';
+  if(/^\[[^\]]+\]\s+\d+\.\d+\.\d+\.\d+\s+TLS/m.test(s))return'ssl_request';
+  if(/^\[[^\]]+\]\s+\S+\s+-\s+(ECDHE|AES|TLS|DHE)/m.test(s))return'ssl_request';
+  return'apache_access';
+}
+
+function parseText(text,type,fname,fidx){
+  return text.split('\n').map(l=>parseLine(l,type,fname,fidx)).filter(Boolean);
+}
+
+// ═══════════════════════════════
+// 전역 상태
+// ═══════════════════════════════
+let parsed=[],files=[],logType='apache_access',view='list';
+let selRaw=null,cache=[],anomSet=new Set();
+let tfFrom=null,tfTo=null,logMin='',logMax='';
+let vs=null;
+
+// ═══════════════════════════════
+// 파일 처리 (FileReader 방식 - 드래그&클릭 공통)
+// ═══════════════════════════════
+function loadFileObjs(fileObjs) {
+  if(!fileObjs||!fileObjs.length)return;
+  showProg(true,'파일 읽는 중...');
+  let done=0;
+  const results=new Array(fileObjs.length);
+  Array.from(fileObjs).forEach((file,i)=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const text=e.target.result;
+      const name=shortN(file.name);
+      const type=detectType(text.slice(0,800));
+      let rows=[],error=null;
+      try{rows=parseText(text,type,name,i);if(!rows.length)error='파싱된 로그 없음';}
+      catch(ex){error='파싱 오류: '+ex.message;}
+      results[i]={name,type,rows,error,size:file.size};
+      done++;
+      showProg(true,name+' 처리 중... '+Math.round(done/fileObjs.length*100)+'%');
+      if(done===fileObjs.length)finishLoad(results);
+    };
+    reader.onerror=()=>{
+      results[i]={name:shortN(file.name),type:'apache_access',rows:[],error:'파일 읽기 실패',size:0};
+      done++;
+      if(done===fileObjs.length)finishLoad(results);
+    };
+    reader.readAsText(file,'utf-8');
+  });
+}
+
+// Electron IPC 방식 (파일 경로 → main에서 텍스트 읽어옴)
+async function loadFilePaths(paths) {
+  showProg(true,'파일 읽는 중...');
+  try {
+    const fileData = await window.electronAPI.readFiles(paths);
+    const results = fileData.map((f,i)=>{
+      if(!f.ok) return{name:f.name,type:'apache_access',rows:[],error:f.error||'읽기 실패',size:f.size};
+      const type=detectType(f.text.slice(0,800));
+      let rows=[],error=null;
+      try{rows=parseText(f.text,type,f.name,i);if(!rows.length)error='파싱된 로그 없음';}
+      catch(ex){error='파싱 오류: '+ex.message;}
+      return{name:f.name,type,rows,error,size:f.size};
+    });
+    finishLoad(results);
+  } catch(err) {
+    alert('파일 읽기 오류: '+err.message);
+    showProg(false);
+  }
+}
+
+function finishLoad(results) {
+  files=results;
+  files.forEach((f,fi)=>f.rows.forEach(r=>{r._fidx=fi;r._fname=f.name;}));
+  parsed=files.filter(f=>!f.error).flatMap(f=>f.rows);
+  if(parsed.length){logType=files.find(f=>!f.error)?.type||'apache_access';$('logTypeSelect').value=logType;}
+  showProg(false);
+  $('emptyMsg').style.display='none';
+  $('mainContent').style.display='block';
+  $('typeWrap').style.display='flex';
+  autoSetDates();
+  setupFilters();
+  updateFileList();
+  updateBanner();
+  renderStats();
+  renderTable();
+}
+
+const showProg=(show,msg='')=>{$('progressWrap').style.display=show?'block':'none';if(msg){$('progressBar').style.width='50%';$('progressLabel').textContent=msg;}};
+
+// ═══════════════════════════════
+// 이벤트 바인딩
+// ═══════════════════════════════
+document.addEventListener('DOMContentLoaded', ()=>{
+
+  // ── 파일 열기 버튼
+  $('btnOpen').addEventListener('click', async (e)=>{
+    e.stopPropagation();
+    if(window.electronAPI){
+      const paths=await window.electronAPI.openFileDialog();
+      if(paths&&paths.length) loadFilePaths(paths);
+    } else {
+      const inp=document.createElement('input');
+      inp.type='file'; inp.multiple=true; inp.accept='.log,.txt,*';
+      inp.onchange=ev=>loadFileObjs(ev.target.files);
+      inp.click();
+    }
+  });
+
+  // ── 드래그 앤 드롭 (index.html 안의 DOMContentLoaded 블록에서 교체)
+const dz = $('dropZone');
+
+dz.addEventListener('dragover', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  dz.classList.add('drag');
+});
+
+dz.addEventListener('dragleave', e => {
+  e.preventDefault();
+  dz.classList.remove('drag');
+});
+
+dz.addEventListener('drop', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  dz.classList.remove('drag');
+
+  // Electron: dataTransfer.files 에 .path 가 있음
+  const files = e.dataTransfer.files;
+  if (!files || !files.length) return;
+
+  const paths = [];
+  for (let i = 0; i < files.length; i++) {
+    // Electron 환경에서는 File 객체에 .path 속성이 존재
+    if (files[i].path) {
+      paths.push(files[i].path);
+    }
+  }
+
+  if (paths.length > 0 && window.electronAPI) {
+    // Electron: 경로로 파일 읽기
+    loadFilePaths(paths);
+  } else {
+    // 브라우저 폴백: FileReader
+    loadFileObjs(files);
+  }
+});
+
+  // ── 메뉴에서 열기 (Electron)
+  if(window.electronAPI){
+    window.electronAPI.onOpenFiles(paths=>{if(paths&&paths.length)loadFilePaths(paths);});
+  }
+
+  // ── 타입 선택
+  $('logTypeSelect').addEventListener('change',()=>{logType=$('logTypeSelect').value;setupFilters();renderStats();renderTable();});
+
+  // ── CSV
+  $('btnCsv').addEventListener('click', downloadCSV);
+
+  // ── 시간 필터
+  $('tfDateFrom').addEventListener('change', applyTf);
+  $('tfTimeFrom').addEventListener('change', applyTf);
+  $('tfDateTo').addEventListener('change', applyTf);
+  $('tfTimeTo').addEventListener('change', applyTf);
+  $('btnTfClear').addEventListener('click', clearTf);
+  document.querySelectorAll('.qbtn').forEach(b=>{
+    b.addEventListener('click',()=>{
+      document.querySelectorAll('.qbtn').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      const h=b.dataset.h;
+      h==='today'?setToday():setQuickH(+h);
+    });
+  });
+
+  // ── 필터
+  $('filterKw').addEventListener('input', renderTable);
+  $('filterFile').addEventListener('change', renderTable);
+  $('filterLv').addEventListener('change', renderTable);
+
+  // ── 뷰
+  $('tabList').addEventListener('click',()=>switchView('list'));
+  $('tabErr').addEventListener('click',()=>switchView('errors'));
+
+  // ── 세션
+  $('btnSess').addEventListener('click',showSess);
+  $('btnSessClose').addEventListener('click',()=>$('sessPanel').style.display='none');
+  ['sessMode','sessTmo','sessBkt','exBot'].forEach(id=>$(id).addEventListener('change',renderSess));
+
+  // ── 이상 탐지
+  $('btnAnom').addEventListener('click',showAnom);
+  $('btnAnomClose').addEventListener('click',hideAnom);
+  ['anomBack','anomFwd','anomShBack','anomShFwd'].forEach(id=>$(id).addEventListener('change',runAnom));
+});
+
+// ═══════════════════════════════
+// 파일 목록 UI
+// ═══════════════════════════════
+function updateFileList(){
+  $('fileList').innerHTML=files.map((f,i)=>`
+    <div class="file-chip">
+      <div class="dot" style="background:${FCOLORS[i%FCOLORS.length]}"></div>
+      <span class="fname">${f.name}</span>
+      ${f.error?`<span class="ferr">⚠️ ${f.error}</span>`:`<span class="fmeta">${tlbl(f.type)} · ${f.rows.length.toLocaleString()}줄 · ${(f.size/1024).toFixed(1)}KB</span>`}
+      <button class="remove-btn" data-i="${i}">×</button>
+    </div>`).join('');
+  $('fileList').querySelectorAll('.remove-btn').forEach(b=>{
+    b.addEventListener('click',()=>removeFile(+b.dataset.i));
+  });
+}
+
+function removeFile(i){
+  files.splice(i,1);
+  if(!files.length){parsed=[];$('mainContent').style.display='none';$('emptyMsg').style.display='block';$('typeWrap').style.display='none';$('fileList').innerHTML='';$('mergeBanner').innerHTML='';return;}
+  files.forEach((f,fi)=>f.rows.forEach(r=>{r._fidx=fi;r._fname=f.name;}));
+  parsed=files.filter(f=>!f.error).flatMap(f=>f.rows);
+  autoSetDates();setupFilters();updateFileList();updateBanner();renderStats();renderTable();
+}
+
+function updateBanner(){
+  const ok=files.filter(f=>!f.error),types=[...new Set(ok.map(f=>f.type))];
+  let h='';
+  if(ok.length>1&&types.length===1)h=`<div class="merge-banner">🔀 ${ok.length}개 파일 병합 · ${parsed.length.toLocaleString()}줄 · ${tlbl(logType)}</div>`;
+  else if(types.length>1)h=`<div class="warn-banner">⚠️ 타입 혼합 — 현재: <b>${tlbl(logType)}</b></div>`;
+  else if(ok.length===1)h=`<div class="merge-banner">📄 ${ok[0].name} · ${parsed.length.toLocaleString()}줄</div>`;
+  $('mergeBanner').innerHTML=h;
+}
+
+// ═══════════════════════════════
+// 시간 필터
+// ═══════════════════════════════
+const getEarly=()=>{let e=null;parsed.forEach(r=>{if(r.ts&&(!e||r.ts<e))e=r.ts;});return e?new Date(e):null;};
+const getLatest=()=>{let l=null;parsed.forEach(r=>{if(r.ts&&(!l||r.ts>l))l=r.ts;});return l?new Date(l):null;};
+
+function autoSetDates(){
+  const e=getEarly(),l=getLatest(); if(!e||!l)return;
+  logMin=fmtD(e);logMax=fmtD(l);
+  ['tfDateFrom','tfDateTo'].forEach(id=>{$(id).min=logMin;$(id).max=logMax;});
+  $('tfDateFrom').value=logMin;$('tfTimeFrom').value='00:00';
+  $('tfDateTo').value=logMax;$('tfTimeTo').value='23:59';
+  tfFrom=null;tfTo=null;updateTfUI();
+}
+
+function inp2d(ds,ts){if(!ds)return null;const[y,mo,d]=ds.split('-').map(Number),[h,mi]=(ts||'00:00').split(':').map(Number);return new Date(y,mo-1,d,h,mi,0);}
+
+function applyTf(){
+  tfFrom=inp2d($('tfDateFrom').value,$('tfTimeFrom').value);
+  tfTo=inp2d($('tfDateTo').value,$('tfTimeTo').value);
+  if(tfTo)tfTo=new Date(tfTo.getTime()+59999);
+  updateTfUI();renderStats();renderTable();
+}
+function clearTf(){
+  tfFrom=null;tfTo=null;
+  $('tfDateFrom').value=logMin;$('tfDateTo').value=logMax;
+  $('tfTimeFrom').value='00:00';$('tfTimeTo').value='23:59';
+  document.querySelectorAll('.qbtn').forEach(b=>b.classList.remove('on'));
+  updateTfUI();renderStats();renderTable();
+}
+function setQuickH(h){
+  const l=getLatest();if(!l)return clearTf();
+  tfTo=new Date(l.getTime()+59999);tfFrom=new Date(tfTo.getTime()-h*3600000);
+  const e=getEarly();if(e&&tfFrom<e)tfFrom=new Date(e.getTime());
+  syncTfInputs();updateTfUI();renderStats();renderTable();
+}
+function setToday(){
+  const l=getLatest();if(!l)return clearTf();
+  const d=new Date(l.getFullYear(),l.getMonth(),l.getDate());
+  tfFrom=d;tfTo=new Date(d.getFullYear(),d.getMonth(),d.getDate(),23,59,59,999);
+  syncTfInputs();updateTfUI();renderStats();renderTable();
+}
+function syncTfInputs(){$('tfDateFrom').value=fmtD(tfFrom);$('tfTimeFrom').value=fmtT(tfFrom);$('tfDateTo').value=fmtD(tfTo);$('tfTimeTo').value=fmtT(tfTo);}
+function updateTfUI(){
+  const act=!!(tfFrom||tfTo);
+  $('activeBadge').style.display=act?'inline-block':'none';
+  $('chartNote').textContent=act?'(시간 필터)':'';
+  const rd=$('tfRange');
+  if(act&&tfFrom&&tfTo){const n=parsed.filter(r=>r.ts&&new Date(r.ts)>=tfFrom&&new Date(r.ts)<=tfTo).length;rd.textContent=n.toLocaleString()+'건 / '+parsed.length.toLocaleString()+'건';}
+  else rd.textContent='';
+}
+function inRange(r){if(!tfFrom&&!tfTo)return true;if(!r.ts)return true;const t=new Date(r.ts);if(tfFrom&&t<tfFrom)return false;if(tfTo&&t>tfTo)return false;return true;}
+const getTF=()=>parsed.filter(r=>inRange(r));
+
+// ═══════════════════════════════
+// 필터 셋업
+// ═══════════════════════════════
+function setupFilters(){
+  const ff=$('filterFile');
+  ff.innerHTML='<option value="all">전체 파일</option>';
+  files.filter(f=>!f.error).forEach((f,i)=>{const o=document.createElement('option');o.value=i;o.textContent=f.name;ff.appendChild(o);});
+  ff.style.display=files.filter(f=>!f.error).length>1?'':'none';
+  const lf=$('filterLv');lf.innerHTML='';
+  const opts=logType==='apache_access'?[['all','전체'],['5xx','5xx'],['4xx','4xx'],['2xx','2xx']]:logType==='apache_error'?[['all','전체'],['error','error'],['warn','warn'],['notice','notice']]:logType==='ssl_request'?[['all','전체'],['TLSv1.3','TLSv1.3'],['TLSv1.2','TLSv1.2'],['4xx','4xx'],['5xx','5xx']]:[['all','전체'],['ERROR','ERROR'],['WARN','WARN'],['INFO','INFO']];
+  opts.forEach(([v,l])=>{const o=document.createElement('option');o.value=v;o.textContent=l;lf.appendChild(o);});
+}
+
+// ═══════════════════════════════
+// 통계 / 차트
+// ═══════════════════════════════
+function renderStats(){
+  const rows=getTF().filter(r=>r.type===logType);
+  const sg=$('statsGrid'),dg=$('detailGrid');
+  if(!rows.length){sg.innerHTML='';dg.innerHTML='';$('chartWrap').style.display='none';return;}
+  const hC={};
+  if(logType==='apache_access'){
+    const sC={},ipC={},uC={};
+    rows.forEach(r=>{sC[r.status]=(sC[r.status]||0)+1;ipC[r.ip]=(ipC[r.ip]||0)+1;uC[r.url]=(uC[r.url]||0)+1;const m=r.time?.match(/:(\d{2}):\d{2}:\d{2}/);if(m)hC[m[1]]=(hC[m[1]]||0)+1;});
+    const e5=rows.filter(r=>r.status>=500).length,e4=rows.filter(r=>r.status>=400&&r.status<500).length;
+    sg.innerHTML=sc('전체 요청',rows.length.toLocaleString(),'#111')+sc('5xx 오류',e5,'#A32D2D',Math.round(e5/rows.length*100)+'%')+sc('4xx 오류',e4,'#854F0B',Math.round(e4/rows.length*100)+'%')+sc('고유 IP',Object.keys(ipC).length,'#111');
+    dg.innerHTML=`<div class="detail-box"><div class="title">상태 코드</div>${Object.entries(sC).sort().map(([c,n])=>`<div class="detail-row">${sBadge(+c)}<span class="muted" style="flex:1;font-size:10px">${SD[+c]||''}</span><b>${n}</b></div>`).join('')}</div>`+`<div class="detail-box"><div class="title">상위 IP</div>${Object.entries(ipC).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([ip,n])=>`<div class="detail-row"><span class="mono">${ip}</span><span class="muted">${n}회</span></div>`).join('')}</div>`+`<div class="detail-box"><div class="title">상위 URL</div>${Object.entries(uC).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([u,n])=>`<div style="margin-bottom:4px"><div class="detail-row"><span class="mono" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%">${u}</span><span class="muted">${n}회</span></div><div style="font-size:10px;color:#1d4ed8">${ulbl(u)}</div></div>`).join('')}</div>`;
+  } else if(logType==='ssl_request'){
+    const ipC={},uC={},tC={};let tb=0;
+    rows.forEach(r=>{ipC[r.ip]=(ipC[r.ip]||0)+1;uC[r.url]=(uC[r.url]||0)+1;tC[r.tlsVersion]=(tC[r.tlsVersion]||0)+1;tb+=r.bytes||0;const m=r.time?.match(/:(\d{2}):\d{2}:\d{2}/);if(m)hC[m[1]]=(hC[m[1]]||0)+1;});
+    const e4=rows.filter(r=>r.status>=400&&r.status<500).length,e5=rows.filter(r=>r.status>=500).length;
+    sg.innerHTML=sc('전체',rows.length.toLocaleString(),'#111')+sc('고유 IP',Object.keys(ipC).length,'#111')+sc('오류',(e4+e5),'#A32D2D','4xx:'+e4+'/5xx:'+e5)+sc('전송량',fmtB(tb),'#1d4ed8');
+    dg.innerHTML=`<div class="detail-box"><div class="title">TLS 버전</div>${Object.entries(tC).map(([v,n])=>`<div class="detail-row">${tBadge(v)}<span class="muted" style="flex:1;font-size:10px;margin:0 4px">${TLSVS[v]||''}</span><b>${n}</b></div>`).join('')}</div>`+`<div class="detail-box"><div class="title">상위 IP</div>${Object.entries(ipC).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([ip,n])=>`<div class="detail-row"><span class="mono">${ip}</span><span class="muted">${n}회</span></div>`).join('')}</div>`;
+  } else if(logType==='apache_error'){
+    const lC={},mC={},eC={};
+    rows.forEach(r=>{lC[r.level]=(lC[r.level]||0)+1;mC[r.module]=(mC[r.module]||0)+1;if(r.errCode)eC[r.errCode]=(eC[r.errCode]||0)+1;const m=r.time?.match(/(\d{2}):\d{2}:\d{2}/);if(m)hC[m[1]]=(hC[m[1]]||0)+1;});
+    const errs=rows.filter(r=>['error','crit','emerg'].includes(r.level)).length,warns=rows.filter(r=>r.level==='warn').length;
+    sg.innerHTML=sc('전체',rows.length.toLocaleString(),'#111')+sc('오류',errs,'#A32D2D')+sc('경고',warns,'#854F0B')+sc('모듈',Object.keys(mC).length,'#111');
+    dg.innerHTML=`<div class="detail-box"><div class="title">레벨</div>${Object.entries(lC).map(([lv,n])=>`<div class="detail-row">${lBadge(lv)}<span style="flex:1"></span><b>${n}건</b></div>`).join('')}</div>`+`<div class="detail-box"><div class="title">모듈</div>${Object.entries(mC).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([m,n])=>`<div class="detail-row"><span style="font-weight:500">${m}</span><span class="muted">${n}건</span></div>`).join('')}</div>`;
+  } else {
+    const lC={};rows.forEach(r=>{lC[r.level]=(lC[r.level]||0)+1;const h=r.time?.split(' ')[1]?.split(':')[0];if(h)hC[h]=(hC[h]||0)+1;});
+    const slow=rows.filter(r=>r.ms!=null&&r.ms>500).length;
+    sg.innerHTML=sc('전체',rows.length.toLocaleString(),'#111')+sc('ERROR',lC['ERROR']||0,'#A32D2D')+sc('WARN',lC['WARN']||0,'#854F0B')+sc('느린 요청',slow,'#185FA5');
+    dg.innerHTML='';
+  }
+  renderChart(hC);
+}
+
+function renderChart(hC){
+  const cw=$('chartWrap'),cb=$('chartBars');
+  if(!Object.keys(hC).length){cw.style.display='none';return;}
+  const max=Math.max(...Object.values(hC),1);cw.style.display='block';
+  cb.innerHTML=Array.from({length:24},(_,h)=>{const k=p2(h),v=hC[k]||0,ht=Math.round(v/max*52);return `<div class="bar-col"><div class="bar" style="height:${Math.max(ht,v>0?3:0)}px" title="${k}시: ${v}건"></div>${h%6===0?`<div class="bar-label">${k}</div>`:''}</div>`;}).join('');
+}
+
+// ═══════════════════════════════
+// 테이블 (가상 스크롤)
+// ═══════════════════════════════
+function getFiltered(){
+  const kw=$('filterKw').value.toLowerCase(),lv=$('filterLv').value,ff=$('filterFile').value;
+  let rows=getTF().filter(r=>r.type===logType);
+  if(ff!=='all')rows=rows.filter(r=>r._fidx===+ff);
+  if(kw)rows=rows.filter(r=>Object.values(r).some(v=>v&&String(v).toLowerCase().includes(kw)));
+  if(lv!=='all'){
+    if(logType==='apache_access'){if(lv==='5xx')rows=rows.filter(r=>r.status>=500);else if(lv==='4xx')rows=rows.filter(r=>r.status>=400&&r.status<500);else if(lv==='2xx')rows=rows.filter(r=>r.status>=200&&r.status<300);}
+    else if(logType==='ssl_request'){if(lv==='TLSv1.3')rows=rows.filter(r=>r.tlsVersion==='TLSv1.3');else if(lv==='TLSv1.2')rows=rows.filter(r=>r.tlsVersion==='TLSv1.2');else if(lv==='5xx')rows=rows.filter(r=>r.status>=500);else if(lv==='4xx')rows=rows.filter(r=>r.status>=400&&r.status<500);}
+    else rows=rows.filter(r=>r.level===lv);
+  }
+  if(view==='errors'){
+    if(logType==='apache_access'||logType==='ssl_request')rows=rows.filter(r=>r.status>=400);
+    else if(logType==='apache_error')rows=rows.filter(r=>['error','crit','emerg'].includes(r.level));
+    else rows=rows.filter(r=>r.level==='ERROR'||r.level==='WARN');
+  }
+  return rows;
+}
+
+const RH=32;
+function renderTable(){
+  cache=getFiltered();
+  $('countLabel').textContent=cache.length.toLocaleString()+'건';
+  const multi=files.filter(f=>!f.error).length>1;
+  const se=$('logScroll'),vp=$('logVp');
+  if(!vs){vs=new VS(se,vp,RH,(r,i)=>makeRow(r,i,multi));}
+  else{vs.fn=(r,i)=>makeRow(r,i,multi);}
+  vs.set(cache);
+}
+
+function makeRow(r,i,multi){
+  const div=document.createElement('div');
+  div.className=rowCls(r);
+  div.addEventListener('click',()=>selectRow(i));
+  let h='';
+  if(multi)h+=fBadge(r._fname,r._fidx);
+  if(logType==='apache_access'){
+    h+=`<span class="mono muted" style="min-width:90px;font-size:10px;flex-shrink:0">${r.ip}</span>`;
+    h+=`<span class="muted" style="font-size:10px;flex-shrink:0">${r.time?.split(':').slice(0,3).join(':')}</span>`;
+    h+=`<span class="bm">${r.method}</span>`;
+    h+=`<span class="mono" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.url}</span>`;
+    h+=sBadge(r.status);
+    h+=`<span class="muted" style="font-size:10px;flex-shrink:0">${r.bytes}B</span>`;
+  } else if(logType==='ssl_request'){
+    h+=`<span class="muted" style="font-size:10px;min-width:55px;flex-shrink:0">${r.time?.match(/\d{2}:\d{2}:\d{2}/)?.[0]||''}</span>`;
+    h+=`<span class="mono muted" style="min-width:90px;font-size:10px;flex-shrink:0">${r.ip}</span>`;
+    h+=tBadge(r.tlsVersion);
+    h+=`<span class="bm">${r.method}</span>`;
+    h+=`<span class="mono" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px">${r.url}</span>`;
+    h+=sBadge(r.status);
+    h+=`<span class="muted" style="font-size:10px;flex-shrink:0">${fmtB(r.bytes)}</span>`;
+  } else if(logType==='apache_error'){
+    h+=`<span class="muted" style="font-size:10px;min-width:55px;flex-shrink:0">${r.time?.match(/\d{2}:\d{2}:\d{2}/)?.[0]||''}</span>`;
+    h+=lBadge(r.level);
+    h+=`<span class="badge" style="background:#f0f4ff;color:#3730a3;font-size:10px">${r.module}</span>`;
+    if(r.errCode)h+=`<span style="font-size:10px;font-weight:600;color:#854F0B;flex-shrink:0">${r.errCode}</span>`;
+    h+=`<span class="mono" style="font-size:10px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.message}</span>`;
+  } else {
+    h+=`<span class="muted" style="font-size:10px;min-width:70px;flex-shrink:0">${r.time?.split(' ')[1]?.split(',')[0]||''}</span>`;
+    h+=lBadge(r.level);
+    h+=`<span class="mono" style="font-size:10px;flex:1;word-break:break-all">${r.message}</span>`;
+    if(r.ms!=null)h+=`<span style="font-size:10px;color:${r.ms>500?"#854F0B":"#aaa"};flex-shrink:0">${r.ms}ms</span>`;
+  }
+  div.innerHTML=h;return div;
+}
+
+function rowCls(r){
+  const s=selRaw===r.raw?'sel':'';
+  const a=anomSet.has(r.raw)?(r._atype==='back'?'a-back':'a-fwd'):'';
+  let e='';
+  if(logType==='apache_access'||logType==='ssl_request'){if(r.status>=500)e='e5';else if(r.status>=400)e='e4';}
+  else if(logType==='apache_error'){if(['error','crit','emerg'].includes(r.level))e='lv-err';else if(r.level==='warn')e='lv-warn';}
+  else{if(r.level==='ERROR')e='lv-err';else if(r.level==='WARN')e='lv-warn';}
+  return('log-row '+e+' '+a+' '+s).trim();
+}
+
+function switchView(v){view=v;$('tabList').classList.toggle('active',v==='list');$('tabErr').classList.toggle('active',v==='errors');renderTable();}
+
+// ═══════════════════════════════
+// 상세 패널
+// ═══════════════════════════════
+function selectRow(i){
+  const r=cache[i];if(!r)return;
+  selRaw=selRaw===r.raw?null:r.raw;vs&&vs.refresh();
+  const p=$('detPanel');
+  if(!selRaw){p.style.display='none';return;}
+  p.style.display='block';
+  $('detRaw').textContent=r.raw;
+  const f=$('detFields');
+  if(logType==='apache_access'){
+    const mD={GET:"조회",POST:"전송",DELETE:"삭제",PUT:"수정",PATCH:"일부 수정"};
+    f.innerHTML=df([['IP',r.ip,''],['시간',r.time,''],['메서드',r.method+' — '+(mD[r.method]||''),''],['URL',r.url,''],['유형',ulbl(r.url),'info'],['상태',r.status+' — '+(SD[r.status]||''),r.status>=500?'danger':r.status>=400?'warn':''],['크기',(r.bytes||0).toLocaleString()+' bytes',''],['출처',r._fname||'-','info']]);
+  } else if(logType==='ssl_request'){
+    f.innerHTML=df([['시간',r.time,''],['IP',r.ip,''],['TLS',r.tlsVersion+' — '+(TLSVS[r.tlsVersion]||''),TLSVC[r.tlsVersion]||''],['암호화',r.cipher,''],['메서드',r.method,''],['URL',r.url,''],['상태',r.status+' — '+(SD[r.status]||''),r.status>=500?'danger':r.status>=400?'warn':''],['전송량',fmtB(r.bytes),''],['출처',r._fname||'-','info']]);
+  } else if(logType==='apache_error'){
+    f.innerHTML=df([['시간',r.time,''],['레벨',r.level,''],['모듈',r.module+' — '+(AMO[r.module]||''),''],['PID','PID '+r.pid,''],['에러 코드',r.errCode||'없음',''],['에러 설명',r.errCode?(AEC[r.errCode]||r.errCode):'해당 없음',r.errCode?'warn':''],['메시지',r.message,''],['출처',r._fname||'-','info']]);
+  } else {
+    const rows=[['시간',r.time,''],['레벨',r.level,''],['스레드',r.thread,''],['로거',r.logger,''],['메시지',r.message,''],['출처',r._fname||'-','info']];
+    if(r.url)rows.push(['URL',r.url,''],['상태',String(r.status),r.status>=400?'warn':''],['응답시간',r.ms+'ms',r.ms>500?'warn':'']);
+    f.innerHTML=df(rows);
+  }
+  p.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+
+// ═══════════════════════════════
+// CSV
+// ═══════════════════════════════
+async function downloadCSV(){
+  const rows=cache,multi=files.filter(f=>!f.error).length>1;
+  let csv='';
+  if(logType==='apache_access')csv='IP,시간,메서드,URL,상태코드,바이트'+(multi?',출처':'')+'\n'+rows.map(r=>[r.ip,r.time,r.method,r.url,r.status,r.bytes,...(multi?[r._fname||'']:[])].map(v=>'"'+v+'"').join(',')).join('\n');
+  else if(logType==='ssl_request')csv='시간,IP,TLS,암호화,메서드,URL,상태,크기'+(multi?',출처':'')+'\n'+rows.map(r=>[r.time,r.ip,r.tlsVersion,r.cipher,r.method,r.url,r.status,r.bytes,...(multi?[r._fname||'']:[])].map(v=>'"'+v+'"').join(',')).join('\n');
+  else if(logType==='apache_error')csv='시간,레벨,모듈,PID,에러코드,메시지'+(multi?',출처':'')+'\n'+rows.map(r=>[r.time,r.level,r.module,r.pid,r.errCode||'',r.message,...(multi?[r._fname||'']:[])].map(v=>'"'+v+'"').join(',')).join('\n');
+  else csv='시간,레벨,메시지,URL,상태,응답ms'+(multi?',출처':'')+'\n'+rows.map(r=>[r.time,r.level,r.message,r.url||'',r.status||'',r.ms||'',...(multi?[r._fname||'']:[])].map(v=>'"'+v+'"').join(',')).join('\n');
+  if(window.electronAPI){await window.electronAPI.saveCsv(csv,'log_export_'+Date.now()+'.csv');}
+  else{const b=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'}),u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download='log_export_'+Date.now()+'.csv';a.click();URL.revokeObjectURL(u);}
+}
+
+// ═══════════════════════════════
+// 세션 분석
+// ═══════════════════════════════
+function showSess(){$('sessPanel').style.display='block';renderSess();$('sessPanel').scrollIntoView({behavior:'smooth',block:'nearest'});}
+function renderSess(){
+  const tmo=+$('sessTmo').value,bkt=+$('sessBkt').value,excB=$('exBot').checked,mode=$('sessMode').value;
+  let rows=getTF().filter(r=>r.ip&&r.ip!=='-'&&r.ts&&r.type===logType);
+  if(excB)rows=rows.filter(r=>!BOTPAT.test(r.url||''));
+  if(!rows.length){$('sessStats').innerHTML='<div style="padding:12px;color:#888;font-size:12px;text-align:center">IP 정보가 있는 로그가 없습니다</div>';$('stlBars').innerHTML='';$('stlLabels').innerHTML='';$('sipList').innerHTML='';return;}
+  const getId=r=>{const ip=r.ip||'u',c=r.cipher||r.tlsVersion||'';if(mode==='ip')return ip;if(mode==='ip_cipher')return c?ip+'|'+c:ip;return 'u-'+hash(ip);};
+  const iT={};rows.forEach(r=>{const id=getId(r);if(!iT[id])iT[id]=[];iT[id].push(r.ts);});
+  let mn=Infinity,mx=-Infinity;rows.forEach(r=>{if(r.ts<mn)mn=r.ts;if(r.ts>mx)mx=r.ts;});
+  let dMs=bkt*60000,nb=Math.max(1,Math.ceil((mx-mn+dMs)/dMs));
+  if(nb>300){for(const m of[5,10,30,60,120,360,720,1440]){dMs=m*60000;nb=Math.max(1,Math.ceil((mx-mn+dMs)/dMs));if(nb<=300)break;}if(nb>300){dMs=Math.ceil((mx-mn)/300);nb=300;}}
+  const iS={};Object.entries(iT).forEach(([ip,ts])=>{const s=[...ts].sort((a,b)=>a-b),ss=[];let sS=s[0],sE=s[0];for(let i=1;i<s.length;i++){if(s[i]-sE<=tmo*60000)sE=s[i];else{ss.push({start:sS,end:sE+tmo*60000});sS=s[i];sE=s[i];}}ss.push({start:sS,end:sE+tmo*60000});iS[ip]=ss;});
+  const bC=Array.from({length:nb},(_,bi)=>{const bS=mn+bi*dMs,bE=bS+dMs;let c=0;Object.values(iS).forEach(ss=>{if(ss.some(s=>s.start<bE&&s.end>bS))c++;});return c;});
+  const maxC=bC.reduce((a,b)=>a>b?a:b,1),avgC=(bC.reduce((a,b)=>a+b,0)/bC.length).toFixed(1);
+  const tI=Object.keys(iS).length,tS=Object.values(iS).reduce((a,b)=>a+b.length,0);
+  $('sessStats').innerHTML=`<div class="ss-card"><div class="lbl">최대 동시 접속</div><div class="val">${maxC}</div><div class="sub">명</div></div><div class="ss-card"><div class="lbl">평균 동시 접속</div><div class="val">${avgC}</div><div class="sub">명/구간</div></div><div class="ss-card"><div class="lbl">고유 식별자</div><div class="val">${tI}</div></div><div class="ss-card"><div class="lbl">총 세션</div><div class="val">${tS}</div></div>`;
+  const mB=bC.reduce((a,b)=>a>b?a:b,1);
+  $('stlBars').innerHTML=bC.map((c,i)=>{const ht=Math.round(c/mB*40),t=new Date(mn+i*dMs);return `<div class="stl-bar" style="height:${Math.max(ht,c>0?2:0)}px" title="${p2(t.getHours())}:${p2(t.getMinutes())} : ${c}명"></div>`;}).join('');
+  const step=Math.max(1,Math.floor(nb/6)),idxs=new Set();for(let i=0;i<nb;i+=step)idxs.add(i);idxs.add(nb-1);
+  $('stlLabels').innerHTML=[...idxs].sort((a,b)=>a-b).map(i=>{const t=new Date(mn+i*dMs);return `<span>${p2(t.getHours())}:${p2(t.getMinutes())}</span>`;}).join('');
+  const iStats=Object.entries(iS).map(([id,ss])=>{const ts=iT[id];let tMn=ts[0],tMx=ts[0];ts.forEach(t=>{if(t<tMn)tMn=t;if(t>tMx)tMx=t;});return{ip:id,sessions:ss.length,req:ts.length,first:new Date(tMn),last:new Date(tMx)};}).sort((a,b)=>b.req-a.req).slice(0,20);
+  const mR=iStats.reduce((a,s)=>a>s.req?a:s.req,1);
+  $('sipList').innerHTML=iStats.map(s=>`<div class="sip-row"><span class="sip-ip">${s.ip}</span><div class="sip-bar-bg"><div class="sip-bar-fg" style="width:${Math.round(s.req/mR*100)}%"></div></div><span style="min-width:36px;text-align:right;color:#888;font-size:11px">${s.req}회</span><span style="font-size:10px;color:#a855f7;min-width:38px;text-align:right">${s.sessions}세션</span></div>`).join('');
+}
+
+// ═══════════════════════════════
+// 이상 탐지
+// ═══════════════════════════════
+function showAnom(){$('anomPanel').style.display='block';runAnom();$('anomPanel').scrollIntoView({behavior:'smooth',block:'nearest'});}
+function hideAnom(){$('anomPanel').style.display='none';anomSet.clear();vs&&vs.refresh();}
+function runAnom(){
+  const bkS=parseFloat($('anomBack').value)||1,fwM=parseFloat($('anomFwd').value)||30;
+  const shB=$('anomShBack').checked,shF=$('anomShFwd').checked;
+  const rows=getTF().filter(r=>r.type===logType&&r.ts);
+  const anoms=[];anomSet.clear();
+  for(let i=1;i<rows.length;i++){
+    const ds=(rows[i].ts-rows[i-1].ts)/1000;
+    if(shB&&ds<-bkS){anoms.push({type:'back',lineIdx:i,curTs:rows[i].ts,prevTs:rows[i-1].ts,diffSec:ds,curRaw:rows[i].raw});anomSet.add(rows[i].raw);rows[i]._atype='back';}
+    else if(shF&&ds>fwM*60){anoms.push({type:'fwd',lineIdx:i,curTs:rows[i].ts,prevTs:rows[i-1].ts,diffSec:ds,curRaw:rows[i].raw});anomSet.add(rows[i].raw);rows[i]._atype='fwd';}
+  }
+  const badge=$('anomBadge');badge.style.display=anoms.length?'inline-block':'none';badge.textContent=anoms.length+'건';
+  $('anomStats').innerHTML=acrd('역전',anoms.filter(a=>a.type==='back').length,'back','기준:'+bkS+'초')+acrd('급등',anoms.filter(a=>a.type==='fwd').length,'fwd','기준:'+fwM+'분')+acrd('분석 행',rows.length,'','')+acrd('이상 비율',rows.length?(anoms.length/rows.length*100).toFixed(2)+'%':'0%','','');
+  const al=$('anomList');
+  if(!anoms.length){al.innerHTML='<div style="text-align:center;padding:20px;color:#888;font-size:12px">이상 없음 ✓</div>';vs&&vs.refresh();return;}
+  al.innerHTML=`<div class="anom-hdr"><span style="min-width:55px">유형</span><span style="min-width:80px">차이</span><span style="min-width:120px">발생 시각</span><span style="flex:1">직전→이상</span></div>`+
+    anoms.map(a=>{const abs=Math.abs(a.diffSec),dStr=abs<60?(a.diffSec>0?'+':'')+a.diffSec.toFixed(0)+'초':abs<3600?(a.diffSec>0?'+':'-')+(abs/60).toFixed(1)+'분':(a.diffSec>0?'+':'-')+(abs/3600).toFixed(1)+'시간';
+    return `<div class="anom-row" data-raw="${encodeURIComponent(a.curRaw)}"><span class="anom-badge ${a.type}">${a.type==='back'?'역전':'급등'}</span><span class="anom-diff ${a.type}">${dStr}</span><span class="anom-time">${fmtTs(a.curTs)}</span><span class="anom-prev">${fmtTs(a.prevTs)} → ${fmtTs(a.curTs)}</span></div>`;
+    }).join('');
+  al.querySelectorAll('.anom-row').forEach(row=>{row.addEventListener('click',()=>jumpAnom(decodeURIComponent(row.dataset.raw)));});
+  vs&&vs.refresh();
+}
+function jumpAnom(raw){
+  let idx=cache.findIndex(r=>r.raw===raw);
+  if(idx===-1){$('filterKw').value='';renderTable();idx=cache.findIndex(r=>r.raw===raw);}
+  if(idx!==-1){selectRow(idx);vs&&vs.toIdx(idx);}
+}
+</script>
+</body>
+</html>
